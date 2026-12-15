@@ -84,6 +84,7 @@ Both modes use the same normalized parts:
 - `d` is deterministic, so re-fetching or re-importing a document continues the same chain.
 - The off-chain `data` keeps the source document id, so anyone with the files can match `d` to the document they describe.
 - Rotating K starts new chains for every document and must be planned like a key migration.
+- A type may define its own `d` instead, when its source key can't be guessed and outsiders should be able to compute `d` from it. [`obc.query-receipt/1`](types/query-receipt/1/README.md#2-record) derives `d` from the `queryId`.
 
 ### 3.3 Document lookup key
 
@@ -144,7 +145,9 @@ Unknown top-level fields must be ignored.
 - Entries:
   - `obc.journal/2` ([schema](types/journal/2/schema.json)): the v2 journal content (the v2 off-chain document without its top-level `version`), with property names as OBC serializes them (PascalCase, e.g. `EntryNumber`, `LineItems`). **Required** for v3.
   - `obc.acc-period-close/1` ([schema](types/acc-period-close/1/schema.json), [specification](types/acc-period-close/1/README.md)): an accounting period close or reopen. Lists every record booked in the period with a count and a Merkle root, so an auditor with off-chain access can check that the period is complete.
+  - `obc.query-receipt/1` ([schema](types/query-receipt/1/schema.json), [specification](types/query-receipt/1/README.md)), draft: a FinAI query receipt, anchored by its self-verifying `queryId`, with its query and result in plain text when the tenant chooses. Append-only, so it is meant for [v4 batch anchors](../v4/README.md).
   - `obc.invoice/1`: reserved for the invoice type. Its schema isn't defined yet.
+- A type whose documents never get a second version is marked `appendOnly` in `types.json`. Such records can be anchored in v4 batches without losing anything (v4 section 7).
 - A type that can be a member of an accounting period names its booking-date field in `types.json` (`bookingDate`): `JournalDate` for `obc.journal/2`.
 - A schema version, once published, never changes. New fields mean `obc.<type>/<n+1>`.
 - Type schemas are closed: `obc.journal/2` sets `additionalProperties: false`, so a field the publisher adds later fails validation against it. That is intended. A publisher that adds a field must publish it under a new schema id (e.g. `obc.journal/3`) and keep emitting the old shape for the old id.

@@ -4,6 +4,7 @@ using OBC.Verify.Web.Models;
 using Solnet.Rpc;
 using Solnet.Rpc.Core.Http;
 using Solnet.Rpc.Types;
+using Solnet.Wallet.Utilities;
 
 namespace OBC.Verify.Web.Services.Solana;
 
@@ -64,7 +65,13 @@ public sealed class SolnetSolanaReader : ISolanaReader
             extracted?.Memo,
             extracted?.Signers ?? [],
             requiredSignatures > 0 && accountKeys.Length > 0 ? accountKeys[0] : null,
-            extracted?.ProgramId);
+            extracted?.ProgramId,
+            message.Instructions.Select(ix => new ChainInstruction(
+                KeyAt(ix.ProgramIdIndex),
+                (ix.Accounts ?? []).Select(KeyAt).ToList(),
+                string.IsNullOrEmpty(ix.Data) ? [] : new Base58Encoder().DecodeData(ix.Data))).ToList());
+
+        string KeyAt(int index) => index >= 0 && index < accountKeys.Length ? accountKeys[index] : string.Empty;
     }
 
     public async Task<ChainAccount?> GetAccountAsync(string address, CancellationToken ct = default)

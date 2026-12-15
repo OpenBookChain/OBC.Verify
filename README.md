@@ -26,6 +26,7 @@ Each published version of the OBC format is documented as a **standard**. Standa
 | [v1](standards/v1/README.md) | `obc-v1` | ✅ Active | Solana memo (v, h, a) + Azure Blob JSON |
 | [v2](standards/v2/README.md) | `obc-v2` | ✅ Active | Adds multi-dimensional accounting fields (`accountCode1..10`, `accountCodeName1..10`) |
 | [v3](standards/v3/README.md) | `obc-v3` | ✅ Active | Hash-named files, storage bases in an on-chain location account, type-aware envelope, on-chain version history (`d`/`n`/`p`, lookup key `k`), p-memo |
+| [v4](standards/v4/README.md) | `obc-v4` | 📝 Draft | Batch anchors: one transaction anchors the Merkle root of many v3 records, with a proof file per record |
 
 See [`standards/versions.json`](standards/versions.json) for the machine-readable registry.
 
@@ -37,11 +38,14 @@ Given a **Solana transaction ID**:
 
 1. Look up the transaction on [Solana Explorer](https://explorer.solana.com/) or via the RPC API.
 2. Find the memo instruction and decode the UTF-8 data as JSON.
-3. Check `v` field to identify the standard version (`"1"`, `"2"` or `"3"`).
+3. Check `v` field to identify the standard version (`"1"`, `"2"`, `"3"` or `"4"`).
 4. Follow the verification steps in the corresponding standard:
    - [v1 Verification Algorithm](standards/v1/README.md#4-verification-algorithm)
    - [v2 Verification Protocol](standards/v2/README.md#4-verification-protocol)
    - [v3 Verification Protocol](standards/v3/README.md#6-verification-protocol)
+   - [v4 Verification Protocol](standards/v4/README.md#8-verification-protocol): a v4 transaction anchors a batch, not one record
+
+Given a **record hash** from a batch and the publisher's wallet, enter both on the verifier page. It finds the record's proof file, the batch that holds its root and the transaction that anchored it. A link can't carry the wallet, so a record in a batch can't be verified from a link alone.
 
 ---
 
@@ -113,15 +117,22 @@ OBC.Verify/
 │   │   ├── onchain-schema.json ← JSON Schema for on-chain memo
 │   │   └── offchain-schema.json← JSON Schema for off-chain document
 │   ├── v2/
-│   └── v3/
-│       ├── README.md           ← Full v3 standard specification
-│       ├── onchain-schema.json ← JSON Schema for the on-chain memo
-│       ├── location-schema.json← JSON Schema for the location account content
-│       ├── envelope-schema.json← JSON Schema for the off-chain envelope
-│       ├── types.json          ← Registry of document schema ids
-│       └── types/
-│           ├── journal/2/      ← obc.journal/2 data schema
-│           └── acc-period-close/1/ ← obc.acc-period-close/1 schema and specification
+│   ├── v3/
+│   │   ├── README.md           ← Full v3 standard specification
+│   │   ├── onchain-schema.json ← JSON Schema for the on-chain memo
+│   │   ├── location-schema.json← JSON Schema for the location account content
+│   │   ├── envelope-schema.json← JSON Schema for the off-chain envelope
+│   │   ├── types.json          ← Registry of document schema ids
+│   │   └── types/
+│   │       ├── journal/2/      ← obc.journal/2 data schema
+│   │       ├── acc-period-close/1/ ← obc.acc-period-close/1 schema and specification
+│   │       └── query-receipt/1/    ← obc.query-receipt/1 schema and specification (draft)
+│   └── v4/
+│       ├── README.md           ← Full v4 standard specification (draft)
+│       ├── onchain-schema.json ← JSON Schema for the batch memo
+│       ├── proof-schema.json   ← JSON Schema for a record's proof file
+│       ├── index-schema.json   ← JSON Schema for a document's key index
+│       └── batch-schema.json   ← JSON Schema for a batch's list of records
 ├── src/
 │   └── OBC.Verify.Web/         ← Blazor verification dashboard
 └── tests/

@@ -2,6 +2,7 @@
 @page "/verify"
 @using OBC.Verify.Web.Models
 @using OBC.Verify.Web.Services
+@using OBC.Verify.Web.Services.Standard
 @inject VerificationService VerificationService
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
@@ -13,7 +14,8 @@
     <div class="mb-4">
         <h1 class="h3 fw-bold">OBC Record Verifier</h1>
         <p class="text-secondary">
-            Enter a Solana transaction ID to independently verify a certified OBC journal record.
+            Enter a Solana transaction ID to independently verify a certified OBC record or batch of records.
+            For a single record anchored in a batch, enter the record's hash and its publisher's wallet.
             No access to the OBC platform is required — verification is fully on-chain.
         </p>
     </div>
@@ -22,7 +24,7 @@
         <div class="card-body">
             <EditForm Model="_input" OnValidSubmit="RunVerificationAsync" FormName="verify-form">
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Solana Transaction ID</label>
+                    <label class="form-label fw-semibold">Solana transaction ID or record hash</label>
                     <InputText @bind-Value="_input.TransactionId"
                                class="@($"form-control font-monospace{(_txError is null ? "" : " is-invalid")}")"
                                placeholder="e.g. 5U1q...Kj7R" />
@@ -40,10 +42,14 @@
                     </InputSelect>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Expected publisher wallet <span class="text-secondary fw-normal">(optional)</span></label>
+                    <label class="form-label fw-semibold">Expected publisher wallet <span class="text-secondary fw-normal">(optional for a transaction, required for a record hash)</span></label>
                     <InputText @bind-Value="_input.ExpectedSigner"
-                               class="form-control font-monospace"
+                               class="@($"form-control font-monospace{(_walletError is null ? "" : " is-invalid")}")"
                                placeholder="The organisation's Solana wallet, if you know it" />
+                    @if (_walletError is not null)
+                    {
+                        <div class="invalid-feedback">@_walletError</div>
+                    }
                 </div>
                 <button type="submit" class="btn btn-primary" disabled="@_loading">
                     @if (_loading)
@@ -123,6 +129,24 @@
                     </div>
                 }
 
+                @if (_result.IsVerified && (!string.IsNullOrEmpty(_result.FileUrl) || _result.Batch?.ManifestUrl is not null))
+                {
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        @if (!string.IsNullOrEmpty(_result.FileUrl))
+                        {
+                            <a href="@_result.FileUrl" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">Open record file</a>
+                        }
+                        @if (_result.Batch?.ProofUrl is { } proofUrl)
+                        {
+                            <a href="@proofUrl" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">Open proof file</a>
+                        }
+                        @if (_result.Batch?.ManifestUrl is { } manifestUrl)
+                        {
+                            <a href="@manifestUrl" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">Open list of records</a>
+                        }
+                    </div>
+                }
+
                 <table class="table table-sm table-borderless mb-0">
                     <tbody>
                         @if (!string.IsNullOrEmpty(_result.StandardVersion))
@@ -153,6 +177,24 @@
                                 <td>@_result.DocumentType <span class="text-secondary small font-monospace">(@_result.SchemaId)</span></td>
                             </tr>
                         }
+                        @if (_result.Batch is { } anchoredIn)
+                        {
+                            @if (anchoredIn.Record is { } record)
+                            {
+                                <tr>
+                                    <th class="text-secondary">Document version</th>
+                                    <td>@record.Number <span class="text-secondary small font-monospace text-break">(d = @record.DocumentId)</span></td>
+                                </tr>
+                            }
+                            <tr>
+                                <th class="text-secondary">Batch root</th>
+                                <td class="font-monospace text-break small">@anchoredIn.Root</td>
+                            </tr>
+                            <tr>
+                                <th class="text-secondary">Previous batch</th>
+                                <td class="font-monospace text-break small">@(anchoredIn.PreviousRoot ?? "none")</td>
+                            </tr>
+                        }
                         @if (_result.OnChainMemo?.VersionNumber is { } versionNumber)
                         {
                             <tr>
@@ -167,6 +209,19 @@
                                 <td><a href="@ExplorerAddressUrl(_result.LocationAccount)" target="_blank" rel="noopener noreferrer" class="font-monospace text-break small">@_result.LocationAccount</a></td>
                             </tr>
                         }
+                        @if (_result.StorageLocations.Count > 0)
+                        {
+                            <tr>
+                                <th class="text-secondary">Files stored at</th>
+                                <td>
+                                    @* Not links: a storage folder itself usually can't be opened, only the files in it *@
+                                    @foreach (var location in _result.StorageLocations)
+                                    {
+                                        <div class="font-monospace text-break small">@location</div>
+                                    }
+                                </td>
+                            </tr>
+                        }
                         @if (!string.IsNullOrEmpty(_result.Network))
                         {
                             <tr>
@@ -177,7 +232,7 @@
                         @if (!string.IsNullOrEmpty(_result.OnChainHash))
                         {
                             <tr>
-                                <th class="text-secondary">On-chain Hash</th>
+                                <th class="text-secondary">@(_result.Batch is null ? "On-chain Hash" : "Record Hash")</th>
                                 <td class="font-monospace text-break small">@_result.OnChainHash</td>
                             </tr>
                         }
@@ -209,6 +264,54 @@
                 </table>
             </div>
         </div>
+
+        @if (_result.IsVerified && _result.Batch is { Record: null } batch)
+        {
+            <div class="card shadow-sm mb-4">
+                <div class="card-header fw-semibold">Records in this batch@(batch.ManifestUrl is null ? "" : $" ({batch.Leaves.Count(l => !l.IsPadding):N0})")</div>
+                @if (batch.ManifestUrl is null)
+                {
+                    <div class="card-body small text-secondary">
+                        <p>
+                            No list of this batch's records was found in the publisher's storage, so their files can't be linked here.
+                            Enter a record's hash to verify it and open its files.
+                        </p>
+                        <div class="input-group input-group-sm">
+                            <input class="form-control font-monospace" placeholder="Record hash (64 hex characters)" aria-label="Record hash" @bind="_recordHash" @bind:event="oninput" />
+                            <button type="button" class="btn btn-outline-primary" disabled="@(_loading || !MemoParser.IsHash(_recordHash.Trim()))" @onclick="() => VerifyLeafAsync(_recordHash.Trim())">Verify record</button>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    var records = batch.Leaves.Where(l => !l.IsPadding).ToList();
+                    @if (records.Count == 0)
+                    {
+                        <div class="card-body small text-secondary">This batch is empty: it holds no records.</div>
+                    }
+                    <ul class="list-group list-group-flush" style="max-height:320px;overflow:auto">
+                        @foreach (var leaf in records.Take(MaxMembersShown))
+                        {
+                            <li class="list-group-item d-flex align-items-center gap-2 small">
+                                <span class="font-monospace" title="@leaf.Hash">@Short(leaf.Hash!)</span>
+                                <span class="text-secondary">version @leaf.Number of <span class="font-monospace" title="@leaf.DocumentId">@Short(leaf.DocumentId!)</span></span>
+                                <span class="ms-auto d-flex gap-2 flex-shrink-0">
+                                    @if (RecordUrl(leaf.Hash!) is { } recordUrl)
+                                    {
+                                        <a href="@recordUrl" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Open file</a>
+                                    }
+                                    <button type="button" class="btn btn-sm btn-outline-primary" disabled="@_loading" @onclick="() => VerifyLeafAsync(leaf.Hash!)">Verify</button>
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                    @if (records.Count > MaxMembersShown)
+                    {
+                        <div class="card-footer small text-secondary">Showing the first @MaxMembersShown.ToString("N0") of @records.Count.ToString("N0") records.</div>
+                    }
+                }
+            </div>
+        }
 
         @if (_result.IsVerified && _result.PeriodClose is { } period)
         {
@@ -430,12 +533,14 @@
     private const int MaxDocumentChars = 200_000;
 
     private const string InvalidSignatureMessage =
-        "This doesn't look like a Solana transaction signature (a base58 string of about 88 characters).";
+        "This doesn't look like a Solana transaction signature (a base58 string of about 88 characters) or a record hash (64 hex characters).";
 
     private readonly VerifyInput _input = new();
     private VerificationResult? _result;
     private bool _loading;
+    private string _recordHash = string.Empty;
     private string? _txError;
+    private string? _walletError;
     private string? _shareUrl;
     private bool _linkCopied;
     private bool _autoRun;
@@ -459,6 +564,11 @@
         {
             _autoRun = true;
         }
+        else if (MemoParser.IsHash(_input.TransactionId))
+        {
+            // Links never carry the wallet, so a record in a batch waits for it
+            _walletError = "A record in a batch is found through its publisher's wallet: enter it, then Verify.";
+        }
         else
         {
             _txError = InvalidSignatureMessage;
@@ -481,6 +591,12 @@
     {
         if (string.IsNullOrWhiteSpace(_input.TransactionId)) return;
         var transactionId = _input.TransactionId.Trim();
+        _walletError = null;
+        if (MemoParser.IsHash(transactionId))
+        {
+            await VerifyRecordAsync(transactionId);
+            return;
+        }
         if (!VerifyLink.IsValidSignature(transactionId))
         {
             _txError = InvalidSignatureMessage;
@@ -521,6 +637,38 @@
         }
     }
 
+    private Task VerifyLeafAsync(string hash)
+    {
+        _input.TransactionId = hash;
+        _input.ExpectedSigner = _result!.Signer;
+        return VerifyRecordAsync(hash);
+    }
+
+    /// <summary>A record in a batch. Not shareable as a link: that would put the publisher's wallet in the URL.</summary>
+    private async Task VerifyRecordAsync(string hash)
+    {
+        _txError = null;
+        var wallet = _input.ExpectedSigner?.Trim();
+        if (string.IsNullOrEmpty(wallet))
+        {
+            _walletError = "A record in a batch is found through its publisher's wallet, so it is needed here.";
+            return;
+        }
+
+        _loading = true;
+        _result = null;
+        _shareUrl = null;
+        _linkCopied = false;
+        try
+        {
+            _result = await VerificationService.VerifyBatchedRecordAsync(hash, wallet, _input.Network);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
     private async Task CopyShareLinkAsync()
     {
         if (_shareUrl is null) return;
@@ -536,11 +684,16 @@
     }
 
     private static string VerifiedLabel(VerificationResult result) =>
-        !result.TypeRecognized ? "Integrity verified — type not recognized"
+        result.Batch is { Record: null } ? "Verified — batch of records"
+        : !result.TypeRecognized ? "Integrity verified — type not recognized"
         : result.IsVoided ? "Verified — voided"
         : result.Chain?.Latest is not null ? "Verified — superseded"
         : result.Chain is { ScanComplete: false } ? "Verified — history incomplete"
         : "Verified";
+
+    /// <summary>Where a listed record should be. Not checked until it is verified.</summary>
+    private string? RecordUrl(string hash) =>
+        _result!.StorageLocations.Select(b => LocationAccount.BuildUrl(b, hash)).FirstOrDefault(url => url is not null);
 
     private static string Short(string value) => value.Length > 16 ? $"{value[..12]}…" : value;
 

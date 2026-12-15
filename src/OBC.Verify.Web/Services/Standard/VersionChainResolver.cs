@@ -8,6 +8,15 @@ public sealed class ChainScanOptions
 {
     /// <summary>Pages of 1000 signatures read per address (k, then the signer's history) before stopping with "history incomplete".</summary>
     public int MaxPages { get; set; } = 3;
+
+    /// <summary>Batch transactions read per lookup of a batch root. What was read is cached, so a later lookup goes on from there.</summary>
+    public int MaxBatchReads { get; set; } = 100;
+
+    /// <summary>
+    /// Pages of 1000 batch signatures listed per lookup when the record says how far back to look. What was listed
+    /// is cached, so a later lookup goes on from there.
+    /// </summary>
+    public int MaxBatchListPages { get; set; } = 50;
 }
 
 /// <summary>
@@ -78,6 +87,14 @@ public sealed class VersionChainResolver
         }
 
         return report;
+    }
+
+    /// <summary>The individually anchored versions of a document listed under its lookup key, without scanning the signer's history.</summary>
+    public async Task<IReadOnlyCollection<ChainVersion>> ListByLookupKeyAsync(string signer, string documentId, CancellationToken ct = default)
+    {
+        var versions = new Dictionary<string, ChainVersion>();
+        await ScanAsync(DocumentLookupKey.Derive(signer, documentId), signer, new ChainVersion { DocumentId = documentId }, versions, [], ct);
+        return versions.Values;
     }
 
     private static bool HasMissingVersions(IEnumerable<ChainVersion> versions)

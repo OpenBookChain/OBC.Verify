@@ -51,6 +51,14 @@ public static class MemoParser
                 }
                 known.UnionWith(["d", "n", "p"]);
             }
+            else if (memo.Version == BatchAnchor.Version)
+            {
+                // A v4 memo holds a batch root and the previous batch's, checked by BatchAnchor.ValidateMemo.
+                // h and a mean nothing here, so they count as unknown keys.
+                memo.Root = GetString(root, "r");
+                memo.PreviousHash = GetString(root, "p");
+                known = new HashSet<string>(StringComparer.Ordinal) { "v", "r", "p" };
+            }
             else
             {
                 memo.FileUrl1 = GetString(root, "a1");

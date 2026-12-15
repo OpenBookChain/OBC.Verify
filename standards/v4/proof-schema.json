@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://obc.dev/standards/v4/proof-schema.json",
+  "title": "OBC v4 Record Proof",
+  "description": "Proof that one v3 record is in a v4 batch, stored as {base}/{h}.proof.json next to the record. Not trusted: verifiers recompute the leaf from d, n, h and p, fold the path to r, and find the finalized batch transaction whose memo carries r through the batch lookup key (README.md section 8). Unknown fields are ignored.",
+  "type": "object",
+  "required": ["version", "h", "d", "n", "r", "path"],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 4,
+      "description": "Proof format version. Always 4."
+    },
+    "h": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "The record's hash; equals the {h} of the file name."
+    },
+    "d": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "The record's document id, as in v3."
+    },
+    "n": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The record's version number."
+    },
+    "p": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "h of the previous version. Required when n > 1, absent when n = 1."
+    },
+    "r": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Root of the batch the record is in."
+    },
+    "path": {
+      "type": "array",
+      "description": "Audit path from the leaf upwards. Empty when the batch has a single leaf.",
+      "items": {
+        "type": "object",
+        "required": ["s", "h"],
+        "properties": {
+          "s": {
+            "type": "string",
+            "enum": ["l", "r"],
+            "description": "Side of the sibling: l means node = SHA-256(0x01 || sibling || node), r means node = SHA-256(0x01 || node || sibling)."
+          },
+          "h": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "The sibling hash."
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "if": {
+    "properties": { "n": { "const": 1 } }
+  },
+  "then": {
+    "not": { "required": ["p"] }
+  },
+  "else": {
+    "required": ["p"]
+  },
+  "additionalProperties": true
+}

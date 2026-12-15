@@ -33,6 +33,9 @@ public static class EnvelopeValidator
 
     public static IReadOnlyCollection<string> KnownSchemaIds => _schemas.Value.Types.Keys;
 
+    /// <summary>Whether documents of the schema never get a second version (registry <c>appendOnly</c>).</summary>
+    public static bool IsAppendOnly(string? schemaId) => schemaId is not null && _schemas.Value.AppendOnly.Contains(schemaId);
+
     public static EnvelopeResult Validate(byte[] content)
     {
         var result = new EnvelopeResult();
@@ -169,7 +172,7 @@ public static class EnvelopeValidator
     }
 
     /// <param name="BookingDateFields">Schema id → the data field holding the booking date (registry <c>bookingDate</c>).</param>
-    private sealed record Schemas(JsonSchema Envelope, Dictionary<string, JsonSchema> Types, Dictionary<string, string> BookingDateFields);
+    private sealed record Schemas(JsonSchema Envelope, Dictionary<string, JsonSchema> Types, Dictionary<string, string> BookingDateFields, HashSet<string> AppendOnly);
 
     private static Schemas LoadSchemas()
     {
@@ -177,16 +180,18 @@ public static class EnvelopeValidator
 
         var types = new Dictionary<string, JsonSchema>(StringComparer.Ordinal);
         var bookingDates = new Dictionary<string, string>(StringComparer.Ordinal);
+        var appendOnly = new HashSet<string>(StringComparer.Ordinal);
         using var registry = JsonDocument.Parse(ReadResource("types.json"));
         foreach (var entry in registry.RootElement.GetProperty("schemas").EnumerateArray())
         {
             if (entry.GetProperty("schemaUrl").ValueKind != JsonValueKind.String) continue; // reserved
             var id = entry.GetProperty("id").GetString()!;
             types[id] = LoadSchema(entry.GetProperty("schemaUrl").GetString()!);
+            if (entry.TryGetProperty("appendOnly", out var only) && only.ValueKind == JsonValueKind.True) appendOnly.Add(id);
             if (GetString(entry, "bookingDate") is { } field) bookingDates[id] = field;
         }
 
-        return new Schemas(envelope, types, bookingDates);
+        return new Schemas(envelope, types, bookingDates, appendOnly);
     }
 
     /// <summary>
