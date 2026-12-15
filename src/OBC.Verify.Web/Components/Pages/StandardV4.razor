@@ -1,0 +1,51 @@
+@page "/standards/v4"
+
+<PageTitle>OBC Standard v4</PageTitle>
+
+<div class="container py-5" style="max-width:860px">
+    <h1 class="h3 fw-bold mb-2">OBC Standard v4</h1>
+    <p class="text-secondary mb-4">
+        OBC v4 anchors many v3 records with one transaction. The records themselves don't change: only how they are anchored.
+    </p>
+
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="mb-2">
+                <span class="badge bg-warning text-dark me-2">Draft</span>
+                <span class="fw-bold">obc-v4</span>
+                <span class="text-secondary ms-2">· introduced 2026</span>
+            </div>
+            <ul class="mb-0 text-secondary">
+                <li>One transaction anchors the RFC 6962 Merkle root of a batch of v3 records. Records, envelopes and file names are as in v3.</li>
+                <li>The memo is <code>{"v":"4","r":root,"p":previous root}</code>, so the number and identity of the records stay off-chain, and each batch links to the publisher's previous one.</li>
+                <li>Every batch transaction is listed under the publisher's batch lookup key, so a verifier finds the batch that holds a record.</li>
+                <li>Each record gets a proof file <code>{h}.proof.json</code> with its path to the root, and a key index <code>{k}.index.json</code> that finds it from its document id. A publisher may add a list of the batch's records, <code>{r}.batch.json</code>.</li>
+                <li>Batches can go out at a fixed cadence; an empty one holds a single padding leaf.</li>
+                <li>Verify a batch from its transaction ID, or one record from its hash and the publisher's wallet.</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-outline-primary" target="_blank" rel="noopener noreferrer"
+           href="https://github.com/OpenBookChain/OBC.Verify/blob/master/standards/v4/README.md">
+            Open v4 Specification
+        </a>
+        <a class="btn btn-outline-secondary" target="_blank" rel="noopener noreferrer"
+           href="https://github.com/OpenBookChain/OBC.Verify/blob/master/standards/v4/onchain-schema.json">
+            On-chain Schema
+        </a>
+        <a class="btn btn-outline-secondary" target="_blank" rel="noopener noreferrer"
+           href="https://github.com/OpenBookChain/OBC.Verify/blob/master/standards/v4/proof-schema.json">
+            Proof Schema
+        </a>
+        <a class="btn btn-outline-secondary" target="_blank" rel="noopener noreferrer"
+           href="https://github.com/OpenBookChain/OBC.Verify/blob/master/standards/v4/index-schema.json">
+            Index Schema
+        </a>
+        <a class="btn btn-outline-secondary" target="_blank" rel="noopener noreferrer"
+           href="https://github.com/OpenBookChain/OBC.Verify/blob/master/standards/v4/batch-schema.json">
+            Batch List Schema
+        </a>
+    </div>
+</div>

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://obc.dev/standards/v4/onchain-schema.json",
+  "title": "OBC v4 On-Chain Batch Memo",
+  "description": "Schema for the OBC v4 batch memo: a p-memo instruction (Memo4c2pN8afCj432Lb7RMVKi9PbQnnW7ewFFaV3oAH) signed by the publisher wallet, in a transaction that also carries a 0-lamport transfer to the batch lookup key. r is the RFC 6962 Merkle root over the batch's record leaves (README.md section 4). The records themselves are ordinary v3 records.",
+  "type": "object",
+  "required": ["v", "r"],
+  "properties": {
+    "v": {
+      "type": "string",
+      "const": "4",
+      "description": "OBC standard version. Always '4' for a batch memo."
+    },
+    "r": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Merkle root of the batch, lowercase hex SHA-256. Unique within a publisher: an empty batch holds one random padding leaf."
+    },
+    "p": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "r of the publisher's previous finalized batch. Absent only on the publisher's first batch."
+    }
+  },
+  "additionalProperties": false
+}

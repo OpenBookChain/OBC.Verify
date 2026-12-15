@@ -30,6 +30,7 @@ public interface ISolanaReaderFactory
 /// <param name="MemoSigners">Accounts of the memo instruction that signed the transaction.</param>
 /// <param name="FeePayer">First account key, always a signer.</param>
 /// <param name="MemoProgramId">The program of the memo instruction, null when there is none.</param>
+/// <param name="Instructions">Every top-level instruction, null when the reader doesn't provide them.</param>
 public sealed record ChainTransaction(
     string Signature,
     ulong Slot,
@@ -38,7 +39,11 @@ public sealed record ChainTransaction(
     string? Memo,
     IReadOnlyList<string> MemoSigners,
     string? FeePayer,
-    string? MemoProgramId = null);
+    string? MemoProgramId = null,
+    IReadOnlyList<ChainInstruction>? Instructions = null);
+
+/// <param name="Accounts">Addresses; empty for one loaded from an address lookup table.</param>
+public sealed record ChainInstruction(string ProgramId, IReadOnlyList<string> Accounts, byte[] Data);
 
 public sealed record ChainAccount(string Owner, byte[] Data);
 

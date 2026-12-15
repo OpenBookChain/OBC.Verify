@@ -122,6 +122,38 @@
     ],
     "backwardCompatible": true,
     "migrationType": "breaking"
+  },
+  {
+    "version": "4",
+    "standardId": "obc-v4",
+    "status": "draft",
+    "introduced": "2026",
+    "description": "Version 4 adds batch anchors: one transaction anchors the RFC 6962 Merkle root of many v3 records. Records, envelopes and file names are unchanged; each record gets a proof file {h}.proof.json with its audit path and a key index {k}.index.json that finds it from its document id, and a publisher may add a batch manifest {r}.batch.json. The memo carries only the root and the previous batch's root, so the number and identity of the records stay off-chain.",
+    "onChainSchemaUrl": "standards/v4/onchain-schema.json",
+    "proofSchemaUrl": "standards/v4/proof-schema.json",
+    "indexSchemaUrl": "standards/v4/index-schema.json",
+    "batchSchemaUrl": "standards/v4/batch-schema.json",
+    "readmeUrl": "standards/v4/README.md",
+    "recordStandard": "3",
+    "onChainFields": ["v", "r"],
+    "optionalOnChainFields": ["p"],
+    "hashAlgorithm": "SHA-256",
+    "merkleTree": "RFC 6962",
+    "batchLookupKey": "sha256(utf8(\"obc-batch\") || P)",
+    "memoPrograms": {
+      "publish": "Memo4c2pN8afCj432Lb7RMVKi9PbQnnW7ewFFaV3oAH"
+    },
+    "proofFileNamingPattern": "{h}.proof.json",
+    "indexFileNamingPattern": "{k}.index.json",
+    "batchFileNamingPattern": "{r}.batch.json",
+    "newFeatures": [
+      "One transaction anchors many v3 records (Merkle root)",
+      "Per-record proof files and key indexes; batch manifest optional",
+      "Batch chain linked by previous root, listed through a batch lookup key",
+      "Empty batches (one padding leaf) for fixed-cadence anchoring"
+    ],
+    "backwardCompatible": true,
+    "migrationType": "additive"
   }
 ]
 

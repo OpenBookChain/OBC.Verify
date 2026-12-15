@@ -325,7 +325,7 @@ public class VerificationServiceTests
     [Fact]
     public async Task Unsupported_version_fails()
     {
-        var sig = _reader.AddMemo(TestData.Publisher, """{"v":"4","h":"x"}""");
+        var sig = _reader.AddMemo(TestData.Publisher, """{"v":"5","h":"x"}""");
         var result = await Verify(sig);
         Assert.False(result.IsVerified);
         Assert.Contains("Unsupported standard version", result.ErrorMessage);

@@ -7,13 +7,14 @@ using OBC.Verify.Web.Services.Standard;
 
 namespace OBC.Verify.Web.Services;
 
-public class VerificationService
+public partial class VerificationService // v4 batches are in VerificationService.Batch.cs
 {
     private static readonly HashSet<string> SupportedStandardVersions = new(StringComparer.Ordinal)
     {
         "1",
         "2",
-        "3"
+        "3",
+        BatchAnchor.Version
     };
 
     private const int MaxLinksToResolve = 10;
@@ -23,8 +24,9 @@ public class VerificationService
     private readonly ILogger<VerificationService> _logger;
     private readonly ChainScanOptions _chainScan;
 
-    public VerificationService(ISolanaReaderFactory readerFactory, IDocumentFetcher fetcher, ILogger<VerificationService> logger, ChainScanOptions? chainScan = null)
+    public VerificationService(ISolanaReaderFactory readerFactory, IDocumentFetcher fetcher, ILogger<VerificationService> logger, ChainScanOptions? chainScan = null, BatchTransactionCache? batchCache = null)
     {
+        _batchCache = batchCache ?? new BatchTransactionCache();
         _readerFactory = readerFactory;
         _fetcher = fetcher;
         _logger = logger;
@@ -52,18 +54,19 @@ public class VerificationService
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "Failed to fetch Solana transaction {TxId}", transactionId);
-            return Fail(result, "Fetch Transaction", $"RPC error: {ex.Message}");
+            return Fail(result, "Fetch Transaction", $"RPC error: {ex.Message}", VerificationFailureKind.RpcError);
         }
 
         if (tx is null)
         {
-            return Fail(result, "Fetch Transaction", "Transaction not found at finalized commitment, or it has no instructions.");
+            return Fail(result, "Fetch Transaction", "Transaction not found at finalized commitment, or it has no instructions.", VerificationFailureKind.TransactionNotFound);
         }
         result.BlockTime = ToTime(tx.BlockTime);
+        result.Slot = tx.Slot;
 
         if (tx.Error is not null)
         {
-            return Fail(result, "Fetch Transaction", $"The transaction failed on-chain (meta.err = {tx.Error}), so it anchors nothing.");
+            return Fail(result, "Fetch Transaction", $"The transaction failed on-chain (meta.err = {tx.Error}), so it anchors nothing.", VerificationFailureKind.TransactionFailed);
         }
         result.Steps.Add(new VerificationStep
         {
@@ -75,7 +78,7 @@ public class VerificationService
         // Step 2: Extract memo instruction
         if (string.IsNullOrEmpty(tx.Memo))
         {
-            return Fail(result, "Extract Memo", "No memo instruction found in transaction.");
+            return Fail(result, "Extract Memo", "No memo instruction found in transaction.", VerificationFailureKind.NoMemo);
         }
         result.MemoProgram = tx.MemoProgramId;
         result.Steps.Add(new VerificationStep
@@ -93,7 +96,7 @@ public class VerificationService
         }
         catch (FormatException ex)
         {
-            return Fail(result, "Parse Memo JSON", $"Invalid JSON in memo: {ex.Message}");
+            return Fail(result, "Parse Memo JSON", $"Invalid JSON in memo: {ex.Message}", VerificationFailureKind.InvalidMemo);
         }
 
         result.OnChainMemo = memo;
@@ -107,7 +110,8 @@ public class VerificationService
             return Fail(
                 result,
                 "Check Standard Version",
-                $"Unsupported standard version '{memo.Version}'. Only '1', '2' and '3' are supported by this verifier.");
+                $"Unsupported standard version '{memo.Version}'. Only '1', '2', '3' and '4' are supported by this verifier.",
+                VerificationFailureKind.UnsupportedVersion);
         }
         result.Steps.Add(new VerificationStep
         {
@@ -117,16 +121,22 @@ public class VerificationService
         });
 
         // Step 3: Identify the signer of the memo instruction
-        var signerFailure = IdentifySigner(tx, memo.Version == "3", expectedSigner, result);
+        var signerFailure = IdentifySigner(tx, memo.Version is "3" or BatchAnchor.Version, expectedSigner, result);
         if (signerFailure is not null)
         {
-            return Fail(result, "Identify Signer", signerFailure);
+            return Fail(result, "Identify Signer", signerFailure, VerificationFailureKind.ForeignSigner);
+        }
+
+        // A v4 transaction anchors a batch, not one record
+        if (memo.Version == BatchAnchor.Version)
+        {
+            return await VerifyBatchTransactionAsync(reader, memo, tx, result, ct);
         }
 
         // Validate hash format
         if (!MemoParser.IsHash(memo.Hash))
         {
-            return Fail(result, "Validate Hash Format", "Hash is missing or not a valid 64-char lowercase hex string.");
+            return Fail(result, "Validate Hash Format", "Hash is missing or not a valid 64-char lowercase hex string.", VerificationFailureKind.InvalidHashFormat);
         }
         result.Steps.Add(new VerificationStep { Name = "Validate Hash Format", Passed = true, Detail = memo.Hash });
 
@@ -137,7 +147,7 @@ public class VerificationService
             var memoErrors = MemoParser.ValidateV3(memo);
             if (memoErrors.Count > 0)
             {
-                return Fail(result, "Validate v3 Memo", string.Join(" ", memoErrors));
+                return Fail(result, "Validate v3 Memo", string.Join(" ", memoErrors), VerificationFailureKind.InvalidMemo);
             }
             result.Steps.Add(new VerificationStep
             {
@@ -157,7 +167,8 @@ public class VerificationService
             return Fail(result, "Download Off-Chain Document",
                 isV3
                     ? "No storage location: the signer's location account lists no usable https base and the memo has no 'a' hint."
-                    : "The memo has no file URL.");
+                    : "The memo has no file URL.",
+                VerificationFailureKind.FileDownloadFailed);
         }
         result.FileUrl ??= result.CandidateUrls[0];
 
@@ -203,12 +214,13 @@ public class VerificationService
         result.ComputedHash = computedHash;
         if (computedHash is null)
         {
-            return Fail(result, "Download Off-Chain Document", "Failed to download the off-chain document from every candidate location.");
+            return Fail(result, "Download Off-Chain Document", "Failed to download the off-chain document from every candidate location.", VerificationFailureKind.FileDownloadFailed);
         }
 
         if (documentBytes is null)
         {
             result.IsVerified = false;
+            result.FailureKind = VerificationFailureKind.HashMismatch;
             result.ErrorMessage = "Hash mismatch — the off-chain document does not match the on-chain fingerprint.";
             return result;
         }
@@ -301,6 +313,7 @@ public class VerificationService
         }
 
         result.LocationAccount = resolution.Hops.FirstOrDefault()?.Address;
+        result.StorageLocations = resolution.Bases;
         foreach (var hop in resolution.Hops)
         {
             result.Steps.Add(hop.Content is { } content
@@ -360,7 +373,7 @@ public class VerificationService
 
         if (!envelope.EnvelopeValid)
         {
-            Fail(result, "Validate Envelope", $"The document matches the on-chain hash but is not a valid v3 envelope: {string.Join("; ", envelope.EnvelopeErrors)}");
+            Fail(result, "Validate Envelope", $"The document matches the on-chain hash but is not a valid v3 envelope: {string.Join("; ", envelope.EnvelopeErrors)}", VerificationFailureKind.InvalidDocument);
             return false;
         }
         result.Steps.Add(new VerificationStep { Name = "Validate Envelope", Passed = true, Detail = $"type = {envelope.Type}, schema = {envelope.SchemaId}" });
@@ -390,7 +403,7 @@ public class VerificationService
         }
         else if (envelope.DataErrors.Count > 0)
         {
-            Fail(result, "Validate Data", $"The document matches the on-chain hash but its data does not conform to {envelope.SchemaId}: {string.Join("; ", envelope.DataErrors)}");
+            Fail(result, "Validate Data", $"The document matches the on-chain hash but its data does not conform to {envelope.SchemaId}: {string.Join("; ", envelope.DataErrors)}", VerificationFailureKind.InvalidDocument);
             return false;
         }
         else
@@ -560,11 +573,12 @@ public class VerificationService
         return Convert.ToHexStringLower(hash);
     }
 
-    private static VerificationResult Fail(VerificationResult result, string stepName, string message)
+    private static VerificationResult Fail(VerificationResult result, string stepName, string message, VerificationFailureKind kind)
     {
         result.Steps.Add(new VerificationStep { Name = stepName, Passed = false, Detail = message });
         result.IsVerified = false;
         result.ErrorMessage = message;
+        result.FailureKind = kind;
         return result;
     }
 }

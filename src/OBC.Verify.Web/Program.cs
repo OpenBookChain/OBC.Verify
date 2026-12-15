@@ -13,6 +13,7 @@ builder.Services.AddHttpClient<IDocumentFetcher, SafeHttpFetcher>()
     .ConfigurePrimaryHttpMessageHandler(SafeHttpFetcher.CreateHandler);
 builder.Services.AddSingleton<ISolanaReaderFactory, SolnetSolanaReaderFactory>();
 builder.Services.AddSingleton(builder.Configuration.GetSection("Verification:ChainScan").Get<ChainScanOptions>() ?? new ChainScanOptions());
+builder.Services.AddSingleton<BatchTransactionCache>(); // shared, so a batch read once is not read again
 builder.Services.AddScoped<VerificationService>();
 var auditOptions = builder.Configuration.GetSection("Verification:Audit").Get<PeriodAuditOptions>() ?? new PeriodAuditOptions();
 builder.Services.AddSingleton(auditOptions);

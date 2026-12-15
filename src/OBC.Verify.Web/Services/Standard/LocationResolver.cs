@@ -9,6 +9,8 @@ public sealed class LocationHop
     public LocationContent? Content { get; init; }
     /// <summary>Why this account gave no locations, null when it was read.</summary>
     public string? Error { get; init; }
+    /// <summary>No account exists at the address. A definite answer, unlike every other error.</summary>
+    public bool NotFound { get; init; }
 }
 
 public sealed class LocationResolution
@@ -56,7 +58,7 @@ public static class LocationResolver
 
             if (account is null)
             {
-                resolution.Hops.Add(new LocationHop { Address = address, Error = "Account not found." });
+                resolution.Hops.Add(new LocationHop { Address = address, Error = "Account not found.", NotFound = true });
                 break;
             }
 

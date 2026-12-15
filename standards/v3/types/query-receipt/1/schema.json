@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://obc.dev/standards/v3/types/query-receipt/1/schema.json",
+  "title": "OBC query receipt, schema obc.query-receipt/1",
+  "description": "Schema for the data member of a v3 envelope with type \"query-receipt\" and schema \"obc.query-receipt/1\". The record anchors a FinAI query receipt by its self-verifying queryId. The receipt's SQL, result, summary and user are published only in the optional content member, when the tenant chooses to (see README.md next to this file).",
+  "type": "object",
+  "required": ["queryId", "algorithm", "executedAt"],
+  "properties": {
+    "queryId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "The receipt's queryId: a 32-hex-character nonce followed by the first 32 hex characters of the receipt hash."
+    },
+    "algorithm": {
+      "type": "string",
+      "enum": ["obc-finai-receipt-v1"],
+      "description": "The algorithm the queryId hash follows (README.md section 3)."
+    },
+    "originOrganizationId": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The FinAI organization whose data the query ran on. Absent on receipts made before origins were recorded (the empty string in the hash)."
+    },
+    "executedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+      "description": "When the query ran, ISO 8601 UTC with milliseconds."
+    },
+    "dataReference": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "description": "Which data the query ran against, as FinAI recorded it. Absent when none was recorded."
+    },
+    "content": {
+      "type": "object",
+      "description": "The rest of the receipt in plain text, exactly as hashed into queryId, when the tenant publishes content. With it, the record holds every input of the queryId (README.md section 2.2).",
+      "required": ["userId", "toolName", "query", "summary", "resultPayload", "rowCount", "isPlainPostgresMcp"],
+      "properties": {
+        "userId": { "type": "string", "description": "Who ran the query." },
+        "toolName": { "type": "string", "description": "The tool that ran it." },
+        "query": { "type": "string", "description": "The SQL." },
+        "summary": { "type": "string", "description": "The recorded summary; empty string when none." },
+        "resultPayload": { "type": "string", "description": "The result as the stored string (not parsed JSON); empty string when none." },
+        "rowCount": { "type": "integer", "minimum": 0, "description": "Rows returned." },
+        "isPlainPostgresMcp": { "type": "boolean", "description": "Whether the query came through the plain PostgreSQL MCP tool." }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://obc.dev/standards/v4/batch-schema.json",
+  "title": "OBC v4 Batch Manifest",
+  "description": "Optional list of a batch's leaves, stored as {base}/{r}.batch.json. Not trusted: verifiers recompute every leaf and rebuild the tree, which must give r (README.md section 7). Unknown fields are ignored.",
+  "type": "object",
+  "required": ["version", "r", "leaves"],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "enum": [4],
+      "description": "Manifest format version. Always 4."
+    },
+    "r": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "The batch root; equals the {r} of the file name."
+    },
+    "leaves": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Every leaf in tree order. An empty batch has one padding leaf.",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A record leaf: SHA-256(0x00 || d || LF || n || LF || h || LF || p).",
+            "required": ["d", "n", "h"],
+            "properties": {
+              "d": { "type": "string", "minLength": 1, "maxLength": 128 },
+              "n": { "type": "integer", "minimum": 1 },
+              "h": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "p": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Required when n > 1, absent when n = 1." }
+            },
+            "if": { "properties": { "n": { "const": 1 } } },
+            "then": { "not": { "required": ["p"] } },
+            "else": { "required": ["p"] },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "description": "A padding leaf, given as the leaf hash itself.",
+            "required": ["pad"],
+            "properties": {
+              "pad": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "additionalProperties": true
+}
