@@ -56,6 +56,83 @@ public class EnvelopeValidatorTests
     }
 
     [Fact]
+    public void Partner_approval_is_valid_and_names_its_source()
+    {
+        // Exactly the fields OBC publishes for a journal approved in a partner platform.
+        var data = """{"EntryNumber":"X","JournalDate":"2026-04-16T00:00:00Z","ApprovedUserName":"J. Smith","ApprovedDate":"2026-12-02T10:14:00Z","ApprovalSource":"acme-close","ExternalApprovalRef":"acme-close:approval/77341","LineItems":[],"Taxes":[],"CustomFields":[]}""";
+        var result = Validate(TestData.EnvelopeV3(data));
+
+        Assert.Equal("obc.journal/3", result.SchemaId);
+        Assert.True(result.TypeRecognized);
+        Assert.Empty(result.DataErrors);
+        Assert.Equal(new DateOnly(2026, 4, 16), result.BookingDate);
+        Assert.Equal(new JournalApproval("J. Smith", new DateTime(2026, 12, 2, 10, 14, 0, DateTimeKind.Utc), "acme-close", "acme-close:approval/77341"), result.Approval);
+
+        // A published schema never changes: journal/2 still refuses the fields journal/3 added.
+        Assert.NotEmpty(Validate(TestData.Envelope(data)).DataErrors);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Obc_approval_has_no_source(bool journal3)
+    {
+        var result = Validate(journal3 ? TestData.EnvelopeV3() : TestData.Envelope());
+        var approval = result.Approval;
+
+        Assert.Empty(result.DataErrors);
+        Assert.Equal("someone@example.com", approval?.ApprovedBy);
+        Assert.Null(approval?.Source);
+    }
+
+    [Fact]
+    public void Fields_unknown_to_an_open_schema_are_named_not_refused()
+    {
+        var data = """{"JournalDate":"2026-04-16T00:00:00Z","ReviewedBy":"X","LineItems":[{"Amount":1,"Tags":[{"TagName":"a","Color":1}],"CostUnit":"A"},{"Amount":1,"Tags":[],"CostUnit":"B"}],"Taxes":[],"CustomFields":[]}""";
+
+        var open = Validate(TestData.EnvelopeV3(data));
+        Assert.Empty(open.DataErrors);
+        Assert.Equal(["LineItems[].CostUnit", "LineItems[].Tags[].Color", "ReviewedBy"], open.UnknownFields);
+
+        // journal/2 was published closed and stays closed.
+        var closed = Validate(TestData.Envelope(data));
+        Assert.NotEmpty(closed.DataErrors);
+        Assert.Empty(closed.UnknownFields);
+    }
+
+    [Theory]
+    [InlineData("""{"JournalDate":"2026-04-16T00:00:00Z","LineItems":[{"Tags":[]}],"Taxes":[],"CustomFields":[]}""")] // Amount missing
+    [InlineData("""{"JournalDate":"2026-04-16T00:00:00Z","LineItems":[{"Amount":"ten","Tags":[]}],"Taxes":[],"CustomFields":[]}""")]
+    [InlineData("""{"JournalDate":"2026-04-16T00:00:00Z","ApprovalSource":1,"LineItems":[],"Taxes":[],"CustomFields":[]}""")]
+    [InlineData("""{"JournalDate":"2026-04-16T00:00:00Z","ApprovalSource":"","LineItems":[],"Taxes":[],"CustomFields":[]}""")]
+    [InlineData("""{"JournalDate":"2026-04-16T00:00:00Z","ExternalApprovalRef":" ","LineItems":[],"Taxes":[],"CustomFields":[]}""")]
+    public void An_open_schema_still_checks_the_fields_it_knows(string data)
+    {
+        Assert.NotEmpty(Validate(TestData.EnvelopeV3(data)).DataErrors);
+    }
+
+    [Theory]
+    [InlineData("\"ExternalApprovalRef\":\"r-1\"", true)] // the platform isn't named, but it wasn't OBC
+    [InlineData("\"ApprovalSource\":\"acme-close\"", true)]
+    [InlineData("\"ApprovedDate\":\"2026-12-02T10:14:00Z\"", false)]
+    [InlineData("\"ApprovedUserName\":\"J. Smith\",\"ApprovalSource\":null,\"ExternalApprovalRef\":null", false)]
+    public void A_partly_declared_approval_is_kept_and_not_credited_to_OBC(string fields, bool external)
+    {
+        var data = $$"""{"JournalDate":"2026-04-16T00:00:00Z",{{fields}},"LineItems":[],"Taxes":[],"CustomFields":[]}""";
+        var result = Validate(TestData.EnvelopeV3(data));
+
+        Assert.Empty(result.DataErrors);
+        Assert.Equal(external, result.Approval?.IsExternal);
+    }
+
+    [Fact]
+    public void Journal_without_an_approval_declares_none()
+    {
+        var data = """{"EntryNumber":"X","JournalDate":"2026-04-16T00:00:00Z","LineItems":[],"Taxes":[],"CustomFields":[]}""";
+        Assert.Null(Validate(TestData.Envelope(data)).Approval);
+    }
+
+    [Fact]
     public void Tombstone_skips_data_validation()
     {
         var result = Validate("""{"version":3,"type":"journal","schema":"obc.journal/2","status":"voided","reason":"voided in source system","data":{}}""");
@@ -120,9 +197,10 @@ public class EnvelopeValidatorTests
     }
 
     [Fact]
-    public void Registry_knows_journal_2()
+    public void Registry_knows_journal_2_and_3()
     {
         Assert.Contains("obc.journal/2", EnvelopeValidator.KnownSchemaIds);
+        Assert.Contains("obc.journal/3", EnvelopeValidator.KnownSchemaIds);
         Assert.DoesNotContain("obc.invoice/1", EnvelopeValidator.KnownSchemaIds);
     }
 }

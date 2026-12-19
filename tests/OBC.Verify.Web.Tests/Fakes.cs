@@ -124,6 +124,10 @@ internal static class TestData
     public static string Envelope(string data = JournalData, string extra = "") =>
         $$"""{"version":3,"type":"journal","schema":"obc.journal/2"{{extra}},"data":{{data}}}""";
 
+    /// <summary>The same journal under <c>obc.journal/3</c>, which new journals use.</summary>
+    public static string EnvelopeV3(string data = JournalData) =>
+        Envelope(data).Replace("obc.journal/2", "obc.journal/3");
+
     public static string MemoV3(string h, long n, string? p = null, string d = DocumentId, string? a = null) =>
         $$"""{"v":"3","h":"{{h}}","d":"{{d}}","n":{{n}}{{(p is null ? "" : $",\"p\":\"{p}\"")}}{{(a is null ? "" : $",\"a\":\"{a}\"")}}}""";
 }

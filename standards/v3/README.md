@@ -2,6 +2,7 @@
 
 **Status:** Active  
 **Introduced:** 2026  
+**Amended:** 2026-12-19 ([Appendix B](#appendix-b-amendments))  
 **Schemas:** [`onchain-schema.json`](onchain-schema.json) | [`location-schema.json`](location-schema.json) | [`envelope-schema.json`](envelope-schema.json) | [`types.json`](types.json)
 
 ## 1. Overview
@@ -144,13 +145,14 @@ Unknown top-level fields must be ignored.
 - [`types.json`](types.json) lists the known schema ids and points to `types/<type>/<n>/schema.json`.
 - Entries:
   - `obc.journal/2` ([schema](types/journal/2/schema.json)): the v2 journal content (the v2 off-chain document without its top-level `version`), with property names as OBC serializes them (PascalCase, e.g. `EntryNumber`, `LineItems`). **Required** for v3.
+  - `obc.journal/3` ([schema](types/journal/3/schema.json)): added by the [2026-12-19 amendment](#2026-12-19-obcjournal3-and-open-schemas).
   - `obc.acc-period-close/1` ([schema](types/acc-period-close/1/schema.json), [specification](types/acc-period-close/1/README.md)): an accounting period close or reopen. Lists every record booked in the period with a count and a Merkle root, so an auditor with off-chain access can check that the period is complete.
   - `obc.query-receipt/1` ([schema](types/query-receipt/1/schema.json), [specification](types/query-receipt/1/README.md)), draft: a FinAI query receipt, anchored by its self-verifying `queryId`, with its query and result in plain text when the tenant chooses. Append-only, so it is meant for [v4 batch anchors](../v4/README.md).
   - `obc.invoice/1`: reserved for the invoice type. Its schema isn't defined yet.
 - A type whose documents never get a second version is marked `appendOnly` in `types.json`. Such records can be anchored in v4 batches without losing anything (v4 section 7).
 - A type that can be a member of an accounting period names its booking-date field in `types.json` (`bookingDate`): `JournalDate` for `obc.journal/2`.
 - A schema version, once published, never changes. New fields mean `obc.<type>/<n+1>`.
-- Type schemas are closed: `obc.journal/2` sets `additionalProperties: false`, so a field the publisher adds later fails validation against it. That is intended. A publisher that adds a field must publish it under a new schema id (e.g. `obc.journal/3`) and keep emitting the old shape for the old id.
+- Type schemas are closed: `obc.journal/2` sets `additionalProperties: false`, so a field the publisher adds later fails validation against it. That is intended. A publisher that adds a field must publish it under a new schema id (e.g. `obc.journal/3`) and keep emitting the old shape for the old id. *Amended 2026-12-19: this holds for closed schemas; `obc.journal/3` and later schemas are open, see [Appendix B](#2026-12-19-obcjournal3-and-open-schemas).*
 - Fields that the publisher omits when they are empty or null (such as `EntryNumber` when a journal has neither an entry number nor a reference) are optional in the schema. `JournalDate`, `LineItems`, `Taxes` and `CustomFields` are always emitted, and every line item always has `Amount` and `Tags`.
 
 ### 4.3 Links
@@ -310,3 +312,27 @@ The location account only affects **where** the verifier looks. A wrong, stale o
 | SetAuthority | `0x02` | `[w]` record, `[s]` current authority, `[]` new authority |
 | CloseAccount | `0x03` | `[w]` record, `[s]` authority, `[w]` lamport receiver |
 | Reallocate | `0x04` + data length `u64 LE` | `[w]` record, `[s]` authority (top up rent first with a System transfer) |
+
+## Appendix B: Amendments
+
+An amendment adds to v3 and leaves the original text in place. No record that was valid before an amendment becomes invalid.
+
+### 2026-12-19: `obc.journal/3` and open schemas
+
+**New type entry.** `obc.journal/3` ([schema](types/journal/3/schema.json)) is `obc.journal/2` plus two optional fields for a journal approved in a partner platform:
+
+- `ApprovalSource` names the platform and `ExternalApprovalRef` is its own reference. `ApprovedUserName` and `ApprovedDate` are then the partner's approver and approval time.
+- A journal with neither field was approved in OBC. With only `ExternalApprovalRef` it was approved in a platform that isn't named.
+- These are what the publisher declares: a verifier proves they haven't changed, not that the approval took place.
+- Its booking date is `JournalDate`. New journals use `obc.journal/3`; a document's versions may use different schema versions.
+
+**Open and closed schemas.** From this amendment on, a type schema is one of:
+
+- **Open** (`additionalProperties: true`): `obc.journal/3` and `obc.acc-period-close/1`. Optional fields may be added under the same schema id. A verifier ignores a field it doesn't know, at any level of `data`, and should name it in its report: it doesn't fail step 9 of section 6. New schemas should be open.
+- **Closed** (`additionalProperties: false`): `obc.journal/2` and `obc.query-receipt/1`. The rules of section 4.2 apply unchanged.
+
+For both, any other change takes `obc.<type>/<n+1>`: a field that is removed, renamed or newly required, or that gets another type or meaning. A field whose meaning a reader must know to read the rest of the document correctly isn't optional, so it takes a new schema id too.
+
+**Exact names.** Field names are case-sensitive. In an open schema, `journalDate` is an unknown field and must not be read as `JournalDate`.
+
+**Conformance.** A verifier that conformed to v3 before this amendment still does. It reports `obc.journal/3` records as *integrity verified, type not recognized* (section 6, step 9). A verifier that claims v3 **as amended 2026-12-19** must support `obc.journal/3`.
