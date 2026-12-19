@@ -1,5 +1,5 @@
 {
-  "description": "Registry of the document schema ids known to the OBC v3 standard. A published schema never changes in a way that makes a valid document invalid or changes what a field means; that takes obc.<type>/<n+1>. An open schema (additionalProperties: true) may gain optional fields under the same id; a closed one never changes (README section 4.2). bookingDate names the data field that places a document in an accounting period (acc-period-close); a type without it can't be a period member. appendOnly marks a type whose documents never get a second version (always n = 1); such records can be anchored in v4 batches without losing anything (v4 README section 7).",
+  "description": "Registry of the document schema ids known to the OBC v3 standard. A schema version, once published, never changes; new fields mean obc.<type>/<n+1>. bookingDate names the data field that places a document in an accounting period (acc-period-close); a type without it can't be a period member. appendOnly marks a type whose documents never get a second version (always n = 1); such records can be anchored in v4 batches without losing anything (v4 README section 7). Amended 2026-12-19: a schema with additionalProperties: true is open and may gain optional fields under the same id (README Appendix B).",
   "schemas": [
     {
       "id": "obc.journal/2",
@@ -7,7 +7,7 @@
       "status": "active",
       "schemaUrl": "types/journal/2/schema.json",
       "bookingDate": "JournalDate",
-      "description": "Journal content: the v2 off-chain journal document without its top-level version. New journals use obc.journal/3.",
+      "description": "Journal content: the v2 off-chain journal document without its top-level version.",
       "appendOnly": false
     },
     {
@@ -16,7 +16,7 @@
       "status": "active",
       "schemaUrl": "types/journal/3/schema.json",
       "bookingDate": "JournalDate",
-      "description": "Journal content: obc.journal/2 plus where a journal approved outside OBC was approved (ApprovalSource, ExternalApprovalRef).",
+      "description": "Journal content: obc.journal/2 plus where a journal approved outside OBC was approved (ApprovalSource, ExternalApprovalRef). Added 2026-12-19.",
       "appendOnly": false
     },
     {

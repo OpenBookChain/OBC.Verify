@@ -104,9 +104,25 @@ public class EnvelopeValidatorTests
     [InlineData("""{"JournalDate":"2026-04-16T00:00:00Z","LineItems":[{"Tags":[]}],"Taxes":[],"CustomFields":[]}""")] // Amount missing
     [InlineData("""{"JournalDate":"2026-04-16T00:00:00Z","LineItems":[{"Amount":"ten","Tags":[]}],"Taxes":[],"CustomFields":[]}""")]
     [InlineData("""{"JournalDate":"2026-04-16T00:00:00Z","ApprovalSource":1,"LineItems":[],"Taxes":[],"CustomFields":[]}""")]
+    [InlineData("""{"JournalDate":"2026-04-16T00:00:00Z","ApprovalSource":"","LineItems":[],"Taxes":[],"CustomFields":[]}""")]
+    [InlineData("""{"JournalDate":"2026-04-16T00:00:00Z","ExternalApprovalRef":" ","LineItems":[],"Taxes":[],"CustomFields":[]}""")]
     public void An_open_schema_still_checks_the_fields_it_knows(string data)
     {
         Assert.NotEmpty(Validate(TestData.EnvelopeV3(data)).DataErrors);
+    }
+
+    [Theory]
+    [InlineData("\"ExternalApprovalRef\":\"r-1\"", true)] // the platform isn't named, but it wasn't OBC
+    [InlineData("\"ApprovalSource\":\"acme-close\"", true)]
+    [InlineData("\"ApprovedDate\":\"2026-12-02T10:14:00Z\"", false)]
+    [InlineData("\"ApprovedUserName\":\"J. Smith\",\"ApprovalSource\":null,\"ExternalApprovalRef\":null", false)]
+    public void A_partly_declared_approval_is_kept_and_not_credited_to_OBC(string fields, bool external)
+    {
+        var data = $$"""{"JournalDate":"2026-04-16T00:00:00Z",{{fields}},"LineItems":[],"Taxes":[],"CustomFields":[]}""";
+        var result = Validate(TestData.EnvelopeV3(data));
+
+        Assert.Empty(result.DataErrors);
+        Assert.Equal(external, result.Approval?.IsExternal);
     }
 
     [Fact]

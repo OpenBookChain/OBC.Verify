@@ -8,16 +8,22 @@ public sealed record JournalApproval(string? ApprovedBy, DateTime? ApprovedAt, s
 {
     public const string DocumentType = "journal";
 
-    /// <summary>Null when the journal names neither an approver nor a partner platform.</summary>
+    /// <summary>
+    /// A journal with a partner's reference was not approved in OBC, even when it doesn't name the platform.
+    /// </summary>
+    public bool IsExternal => Source is not null || Reference is not null;
+
+    /// <summary>Null when the journal declares nothing about its approval.</summary>
     public static JournalApproval? Read(JsonElement data)
     {
         var approvedBy = GetString(data, "ApprovedUserName");
         var source = GetString(data, "ApprovalSource");
-        if (approvedBy is null && source is null) return null;
-
+        var reference = GetString(data, "ExternalApprovalRef");
         DateTime? approvedAt = DateTimeOffset.TryParse(GetString(data, "ApprovedDate"), CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed) ? parsed.UtcDateTime : null;
-        return new JournalApproval(approvedBy, approvedAt, source, GetString(data, "ExternalApprovalRef"));
+        return approvedBy is null && approvedAt is null && source is null && reference is null
+            ? null
+            : new JournalApproval(approvedBy, approvedAt, source, reference);
     }
 
     private static string? GetString(JsonElement data, string name) =>

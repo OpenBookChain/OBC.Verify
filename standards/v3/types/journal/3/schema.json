@@ -136,7 +136,7 @@
         "string",
         "null"
       ],
-      "description": "User who approved the journal for publishing."
+      "description": "Who approved the journal. With ApprovalSource or ExternalApprovalRef it is the partner's approver; otherwise the OBC user who approved it for publishing."
     },
     "ApprovedDate": {
       "type": [
@@ -144,21 +144,23 @@
         "null"
       ],
       "format": "date-time",
-      "description": "When the journal was approved for publishing (ISO 8601)."
+      "description": "When ApprovedUserName approved the journal (ISO 8601 with an offset)."
     },
     "ApprovalSource": {
       "type": [
         "string",
         "null"
       ],
-      "description": "The partner platform the journal was approved in. ApprovedUserName and ApprovedDate are then the partner's approver and approval time. Absent when the journal was approved in OBC."
+      "pattern": "\\S",
+      "description": "The partner platform the journal was approved in. Absent or null when the journal was approved in OBC; never blank."
     },
     "ExternalApprovalRef": {
       "type": [
         "string",
         "null"
       ],
-      "description": "The partner platform's own reference to the approval."
+      "pattern": "\\S",
+      "description": "The partner platform's own reference to the approval. Absent or null when the journal was approved in OBC; never blank."
     },
     "LineItems": {
       "type": "array",

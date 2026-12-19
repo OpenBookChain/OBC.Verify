@@ -144,7 +144,7 @@ OBC.Verify/
 
 ## Contributing
 
-Standards are **append-only**. To propose a new version, open an issue describing the changes and the motivation. Existing standard documents must not be modified once published.
+Standards are **append-only**. To propose a new version, open an issue describing the changes and the motivation. Existing standard documents must not be modified once published, except for a dated amendment that only adds and leaves the original text in place (see [v3 Appendix B](standards/v3/README.md#appendix-b-amendments)).
 
 ---
 

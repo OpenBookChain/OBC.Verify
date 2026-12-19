@@ -184,9 +184,9 @@
                                 <td class="text-break">
                                     @(approval.ApprovedBy ?? "not named")@(approval.ApprovedAt is { } approvedAt ? $", {VerificationService.FormatDate(approvedAt)}" : "")
                                     <div class="text-secondary small">
-                                        @if (approval.Source is { } source)
+                                        @if (approval.IsExternal)
                                         {
-                                            <text>Approved in the partner platform <strong>@source</strong>, not in OBC@(approval.Reference is { } reference ? $" (reference {reference})" : "")</text>
+                                            <text>Approved in a partner platform (<strong>@(approval.Source ?? "not named")</strong>), not in OBC@(approval.Reference is { } reference ? $" (reference {reference})" : "")</text>
                                         }
                                         else
                                         {

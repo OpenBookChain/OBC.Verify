@@ -110,6 +110,9 @@
     "maxMemoBytes": 950,
     "documentLookupKey": "sha256(utf8(\"obc-doc\") || P || utf8(d))",
     "documentTypes": ["obc.journal/2", "obc.journal/3", "obc.acc-period-close/1"],
+    "amendments": [
+      { "date": "2026-12-19", "description": "Adds obc.journal/3 and open type schemas (v3 README Appendix B)." }
+    ],
     "fileNamingPattern": "{h}.json",
     "newFeatures": [
       "Storage bases in an on-chain location account (one transaction per storage move)",
