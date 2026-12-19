@@ -82,6 +82,8 @@ public class VerificationResult
     public List<RecordLink> Links { get; set; } = new();
     /// <summary>Set for an <c>acc-period-close</c> record.</summary>
     public PeriodClose? PeriodClose { get; set; }
+    /// <summary>Who approved a journal and where, as its publisher declares it.</summary>
+    public JournalApproval? Approval { get; set; }
 
     // v3 version chain
     public VersionChainReport? Chain { get; set; }
