@@ -18,11 +18,15 @@ public sealed class EnvelopeResult
     /// <summary>False when data was not validated (invalid envelope, voided or unknown type).</summary>
     public bool DataValidated { get; set; }
     public List<string> DataErrors { get; } = new();
+    /// <summary>Fields of data that its open schema doesn't list. They don't make it invalid.</summary>
+    public IReadOnlyList<string> UnknownFields { get; set; } = [];
     public List<RecordLink> Links { get; } = new();
     /// <summary>The booking date named by the type's <c>bookingDate</c> field in the registry, null when it has none or for a tombstone.</summary>
     public DateOnly? BookingDate { get; set; }
     /// <summary>The close or reopen, for an <c>obc.acc-period-close/1</c> record whose data was read.</summary>
     public PeriodClose? PeriodClose { get; set; }
+    /// <summary>The approval a journal declares.</summary>
+    public JournalApproval? Approval { get; set; }
 }
 
 /// <summary>Section 6, steps 8–10: validate the v3 envelope, then data against the schema it names.</summary>
@@ -117,10 +121,16 @@ public static class EnvelopeValidator
             {
                 result.DataErrors.Add(FormatError(error));
             }
+            result.UnknownFields = UnknownFields.Find(data, dataSchema);
 
             if (_schemas.Value.BookingDateFields.TryGetValue(result.SchemaId, out var field))
             {
                 result.BookingDate = ReadDate(data, field);
+            }
+
+            if (result.Type == JournalApproval.DocumentType && result.DataErrors.Count == 0)
+            {
+                result.Approval = JournalApproval.Read(data);
             }
 
             if (result.SchemaId == PeriodClose.SchemaId && result.DataErrors.Count == 0)

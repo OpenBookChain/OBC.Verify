@@ -365,6 +365,8 @@ public partial class VerificationService // v4 batches are in VerificationServic
         return candidates;
     }
 
+    private const int MaxUnknownFieldsShown = 10;
+
     private static bool ValidateEnvelope(byte[] documentBytes, VerificationResult result)
     {
         var envelope = EnvelopeValidator.Validate(documentBytes);
@@ -409,10 +411,18 @@ public partial class VerificationService // v4 batches are in VerificationServic
         else
         {
             result.Steps.Add(new VerificationStep { Name = "Validate Data", Passed = true, Detail = $"data conforms to {envelope.SchemaId}" });
+            if (envelope.UnknownFields.Count > 0)
+            {
+                var more = envelope.UnknownFields.Count - MaxUnknownFieldsShown;
+                var warning = $"This record has fields this verifier doesn't know: {string.Join(", ", envelope.UnknownFields.Take(MaxUnknownFieldsShown))}{(more > 0 ? $" and {more} more" : "")}. They are covered by the hash like the rest of the record; a newer version of the verifier may explain them.";
+                result.Steps.Add(new VerificationStep { Name = "Unknown Fields", Passed = true, IsWarning = true, Detail = warning });
+                result.Warnings.Add(warning);
+            }
         }
 
         result.Links = envelope.Links;
         result.PeriodClose = envelope.PeriodClose;
+        result.Approval = envelope.Approval;
         return true;
     }
 

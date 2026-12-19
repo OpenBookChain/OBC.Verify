@@ -177,6 +177,25 @@
                                 <td>@_result.DocumentType <span class="text-secondary small font-monospace">(@_result.SchemaId)</span></td>
                             </tr>
                         }
+                        @if (_result.IsVerified && _result.Approval is { } approval)
+                        {
+                            <tr>
+                                <th class="text-secondary">Approved by</th>
+                                <td class="text-break">
+                                    @(approval.ApprovedBy ?? "not named")@(approval.ApprovedAt is { } approvedAt ? $", {VerificationService.FormatDate(approvedAt)}" : "")
+                                    <div class="text-secondary small">
+                                        @if (approval.Source is { } source)
+                                        {
+                                            <text>Approved in the partner platform <strong>@source</strong>, not in OBC@(approval.Reference is { } reference ? $" (reference {reference})" : "")</text>
+                                        }
+                                        else
+                                        {
+                                            <text>Approved in OBC</text>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
                         @if (_result.Batch is { } anchoredIn)
                         {
                             @if (anchoredIn.Record is { } record)

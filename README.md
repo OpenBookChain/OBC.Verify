@@ -125,6 +125,7 @@ OBC.Verify/
 │   │   ├── types.json          ← Registry of document schema ids
 │   │   └── types/
 │   │       ├── journal/2/      ← obc.journal/2 data schema
+│   │       ├── journal/3/      ← obc.journal/3 data schema (new journals)
 │   │       ├── acc-period-close/1/ ← obc.acc-period-close/1 schema and specification
 │   │       └── query-receipt/1/    ← obc.query-receipt/1 schema and specification (draft)
 │   └── v4/

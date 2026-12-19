@@ -42,6 +42,33 @@ public class VerificationServiceTests
     }
 
     [Fact]
+    public async Task V3_partner_approved_journal_verifies_and_reports_the_source()
+    {
+        _reader.SetLocation(TestData.Publisher, """{"v":1,"s":1,"b":["https://mvp1.blob.core.windows.net/publicdocs"]}""");
+        var h = Store(TestData.EnvelopeV3(TestData.JournalData.Replace("\"LineItems\":", "\"ApprovalSource\":\"acme-close\",\"ExternalApprovalRef\":\"r-1\",\"LineItems\":")));
+        var sig = _reader.AddMemo(TestData.Publisher, TestData.MemoV3(h, 1));
+
+        var result = await Verify(sig);
+
+        Assert.True(result.IsVerified, result.ErrorMessage);
+        Assert.Equal("acme-close", result.Approval?.Source);
+        Assert.Equal("r-1", result.Approval?.Reference);
+    }
+
+    [Fact]
+    public async Task V3_journal_with_an_unknown_field_verifies_with_a_warning()
+    {
+        _reader.SetLocation(TestData.Publisher, """{"v":1,"s":1,"b":["https://mvp1.blob.core.windows.net/publicdocs"]}""");
+        var h = Store(TestData.EnvelopeV3(TestData.JournalData.Replace("\"LineItems\":", "\"ReviewedBy\":\"X\",\"LineItems\":")));
+        var sig = _reader.AddMemo(TestData.Publisher, TestData.MemoV3(h, 1));
+
+        var result = await Verify(sig);
+
+        Assert.True(result.IsVerified, result.ErrorMessage);
+        Assert.Contains("ReviewedBy", Assert.Single(result.Warnings));
+    }
+
+    [Fact]
     public async Task V3_falls_back_to_memo_hint_without_location_account()
     {
         var hint = "https://hint.example/doc.json";

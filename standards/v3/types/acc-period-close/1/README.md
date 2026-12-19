@@ -21,7 +21,7 @@ Closing an accounting period is therefore **another v3 document**:
 | Term | Meaning |
 |---|---|
 | Period | A booking-date range `[from, to]` (inclusive ISO 8601 dates) of one publisher. Periods of one publisher never overlap |
-| Booking date | The date a document is booked under. Each type names its field in [`types.json`](../../../types.json) (`bookingDate`); for `obc.journal/2` it is `JournalDate` (its date part) |
+| Booking date | The date a document is booked under. Each type names its field in [`types.json`](../../../types.json) (`bookingDate`); for `obc.journal/2` and `obc.journal/3` it is `JournalDate` (its date part) |
 | Member | A document whose latest version's booking date falls in the period |
 | Close | A version of the period's document with `state: "closed"` |
 | Reopen | A version with `state: "reopened"` |
