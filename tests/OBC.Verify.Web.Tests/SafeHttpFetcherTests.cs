@@ -164,6 +164,19 @@ public class SafeHttpFetcherTests
     }
 
     [Fact]
+    public async Task Reports_a_connection_dropped_while_reading_the_body()
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new DroppedStream())
+        });
+        var result = await Fetcher(handler).FetchAsync("https://files.example/a.json");
+
+        Assert.False(result.Success);
+        Assert.Contains("ended prematurely", result.Error);
+    }
+
+    [Fact]
     public async Task Real_handler_refuses_to_connect_to_loopback()
     {
         // The connect callback re-checks the resolved addresses (DNS rebinding), independently of UrlGuard.
@@ -185,6 +198,13 @@ public class SafeHttpFetcherTests
             await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
             return new HttpResponseMessage(HttpStatusCode.OK);
         }
+    }
+
+    private sealed class DroppedStream : MemoryStream
+    {
+        public override bool CanSeek => false;
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            throw new HttpIOException(HttpRequestError.ResponseEnded, "The response ended prematurely.");
     }
 
     private sealed class NonSeekableStream(byte[] data) : MemoryStream(data)

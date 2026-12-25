@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using OBC.Verify.Web.Components;
 using OBC.Verify.Web.Models;
 using OBC.Verify.Web.Services;
@@ -27,6 +28,9 @@ builder.Services.AddRazorComponents()
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
+// nginx terminates TLS on the same host. Without the original scheme, every request looks like http and gets no HSTS header.
+// Only loopback proxies are trusted (the default).
+app.UseForwardedHeaders(new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedProto });
 if (!app.Environment.IsDevelopment())
 {
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
