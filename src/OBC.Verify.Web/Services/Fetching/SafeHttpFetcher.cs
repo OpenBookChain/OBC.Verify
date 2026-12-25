@@ -123,6 +123,11 @@ public sealed class SafeHttpFetcher : IDocumentFetcher
         {
             return FetchResult.Fail($"{ex.Message} ({url})");
         }
+        catch (IOException ex)
+        {
+            // The connection broke while the body was read; SendAsync only wraps errors up to the headers.
+            return FetchResult.Fail($"{ex.Message} ({url})");
+        }
     }
 
     /// <summary>Resolves a host and throws <see cref="BlockedAddressException"/> if any address is not public.</summary>
